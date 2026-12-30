@@ -1,0 +1,45 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Rateio">
+<link rel="apple-touch-icon" href="icon.png"><title>Lanche do ensaio</title>
+<style>
+body{margin:0;font:16px -apple-system,sans-serif;background:#f1f4f2;color:#14201a;padding:env(safe-area-inset-top) 16px calc(90px + env(safe-area-inset-bottom))}
+main{max-width:520px;margin:auto}h2{font-size:15px;color:#176b4d;margin:16px 0 4px}
+input,select,textarea,button,.b{box-sizing:border-box;width:100%;min-height:48px;margin:4px 0;padding:10px 12px;font:inherit;border:1px solid #c5cec9;border-radius:12px;background:#fff;color:inherit}
+button,.b{display:block;text-align:center;text-decoration:none;border-color:#176b4d;color:#176b4d;font-weight:600}
+.p{background:#176b4d;color:#fff}
+.c{background:#fff;border-radius:12px;padding:10px 14px;margin:6px 0}
+label.c{display:flex;gap:12px;align-items:center}label.c input{width:24px;min-height:24px;margin:0}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#fff;padding-bottom:env(safe-area-inset-bottom)}nav button{border:0;border-radius:0}
+</style></head><body><main id="m"></main>
+<nav><button onclick="home()">Início</button><button onclick="musicos()">Músicos</button><button onclick="historico()">Histórico</button></nav>
+<script>
+const INST='Violino,Viola,Violoncelo,Flauta,Oboé,Corne inglês,Fagote,Clarinete,Clarone,Sax soprano,Sax alto,Sax tenor,Sax barítono,Trompete,Flugelhorn,Trompa,Trombone,Eufônio,Tuba'.split(',');
+const MSG='A Paz de Deus irmão {nome}, tudo bem?\n\nEstou passando para informar o valor de rateio referente ao nosso lanche do ensaio, do último sábado.\n\n{valor}\n\nO PIX poderá ser feito direto ao Ir Serginho. Chave CPF: [CHAVE PIX]\nBanco do Brasil\n\nDeus que abençoe por colaborar nessa parte.';
+let D={mus:[],hist:[],msg:MSG},ok=true;
+try{D=Object.assign(D,JSON.parse(localStorage.rateio||'{}'))}catch(e){ok=false;alert('Não foi possível ler os dados salvos.')}
+const save=()=>{if(!ok)return;try{localStorage.rateio=JSON.stringify(D)}catch(e){alert('Não foi possível salvar.')}};
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const brl=v=>v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const num=s=>parseFloat(String(s).replace(/[^\d,.]/g,'').replace(/\.(?=\d{3})/g,'').replace(',','.'))||0;
+const show=h=>{$('m').innerHTML=h;scrollTo(0,0)};
+const grupos=(l,f)=>INST.map(i=>{const g=l.filter(m=>m.inst===i).sort((a,b)=>a.nome.localeCompare(b.nome));return g.length?'<h2>'+i+'</h2>'+g.map(f).join(''):''}).join('');
+function home(){const u=D.hist[0];show(`<h1>Lanche do ensaio</h1><button class="p" onclick="novo()">+ Novo ensaio</button>${u?`<div class="c">Último: ${esc(u.data)}<br><b>${brl(u.valor)} · ${u.pessoas.length} pessoas</b></div>`:''}<div class="c">Músicos cadastrados: <b>${D.mus.length}</b></div><button onclick="mensagem()">Editar mensagem</button><button onclick="backup()">Fazer backup</button><label class="b">Restaurar backup<input type="file" accept=".json" hidden onchange="restaurar(this.files[0])"></label>`)}
+function novo(){if(!D.mus.length)return musicos();show(`<h1>Presentes</h1><label>Valor total<input id="t" inputmode="decimal" oninput="calc(1)"></label>${grupos(D.mus,m=>`<label class="c"><input type="checkbox" value="${m.id}" onchange="calc(1)">${esc(m.nome)}</label>`)}<label>Valor por pessoa (pode ajustar)<input id="v" inputmode="decimal" oninput="calc()"></label><div id="r"></div><button class="p" onclick="gerar()">Gerar mensagens</button>`)}
+const marcados=()=>[...document.querySelectorAll('[type=checkbox]:checked')].map(c=>D.mus.find(m=>m.id==c.value));
+function calc(auto){const n=marcados().length,t=num($('t').value);if(auto)$('v').value=n&&t?(Math.ceil(t*100/n-1e-6)/100).toFixed(2).replace('.',','):'';$('r').textContent=n+' presente(s)'}
+function gerar(){const p=marcados(),v=num($('v').value);if(!p.length||!v)return alert('Marque os presentes e informe o valor.');D.hist.unshift({id:Date.now(),data:new Date().toLocaleDateString('pt-BR'),valor:v,pessoas:p.map(m=>({...m,env:false}))});save();enviar(D.hist[0].id)}
+function enviar(id){const h=D.hist.find(x=>x.id===id);show(`<h1>Enviar</h1><p>${esc(h.data)} · ${brl(h.valor)} por pessoa · ${h.pessoas.filter(p=>p.env).length} de ${h.pessoas.length} abertas</p>`+h.pessoas.map((p,i)=>{let n=p.tel.replace(/\D/g,'');if(n.length<12)n='55'+n;const t=D.msg.split('{nome}').join(p.nome.split(' ')[0]).split('{valor}').join(brl(h.valor));return `<div class="c"><b>${esc(p.nome)}</b> · ${esc(p.inst)}<a class="b${p.env?'':' p'}" target="_blank" href="https://wa.me/${n}?text=${encodeURIComponent(t)}" onclick="return marcar(${id},${i})">${p.env?'✓ Aberta · reenviar':'Enviar no WhatsApp'}</a></div>`}).join(''))}
+function marcar(id,i){if(D.msg.includes('[CHAVE PIX]')){alert('Antes de enviar, coloque a chave PIX na mensagem.');mensagem();return false}D.hist.find(x=>x.id===id).pessoas[i].env=true;save();setTimeout(()=>enviar(id),500);return true}
+function musicos(){show(`<h1>Músicos</h1><button class="p" onclick="editar()">+ Adicionar músico</button>`+grupos(D.mus,m=>`<button onclick="editar(${m.id})">${esc(m.nome)}</button>`))}
+function editar(id){const m=D.mus.find(x=>x.id===id)||{nome:'',tel:'',inst:INST[0]};show(`<h1>${id?'Editar':'Novo'} músico</h1><label>Nome<input id="n" value="${esc(m.nome)}"></label><label>WhatsApp com DDD<input id="f" type="tel" value="${esc(m.tel)}"></label><label>Instrumento<select id="i">${INST.map(i=>`<option${i===m.inst?' selected':''}>${i}</option>`).join('')}</select></label><button class="p" onclick="gravar(${id||0})">Salvar</button>${id?`<button onclick="excluir(${id})">Excluir</button>`:''}`)}
+function gravar(id){const m={id:id||Date.now(),nome:$('n').value.trim(),tel:$('f').value.trim(),inst:$('i').value};if(!m.nome||m.tel.replace(/\D/g,'').length<10)return alert('Informe nome e telefone com DDD.');D.mus=D.mus.filter(x=>x.id!==m.id).concat(m);save();musicos()}
+function excluir(id){if(confirm('Excluir este músico?')){D.mus=D.mus.filter(x=>x.id!==id);save();musicos()}}
+function mensagem(){show(`<h1>Mensagem</h1><p>Use {nome} e {valor}; o app preenche no envio.</p><textarea id="x" rows="16">${esc(D.msg)}</textarea><button class="p" onclick="D.msg=$('x').value;save();home()">Salvar</button>`)}
+function historico(){show('<h1>Histórico</h1>'+(D.hist.map(h=>`<div class="c"><b>${esc(h.data)} · ${brl(h.valor)}</b><br>${h.pessoas.map(p=>esc(p.nome)).join(', ')}<button onclick="enviar(${h.id})">Abrir</button><button onclick="apagar(${h.id})">Excluir</button></div>`).join('')||'<p>Nenhum ensaio ainda.</p>'))}
+function apagar(id){if(confirm('Excluir este registro?')){D.hist=D.hist.filter(x=>x.id!==id);save();historico()}}
+async function backup(){const f=new File([JSON.stringify(D)],'rateio-backup.json',{type:'application/json'});try{if(navigator.canShare&&navigator.canShare({files:[f]}))return await navigator.share({files:[f]})}catch(e){return}const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click()}
+async function restaurar(f){try{const d=JSON.parse(await f.text());if(!Array.isArray(d.mus)||!Array.isArray(d.hist))throw 0;if(confirm('Substituir os dados atuais pelo backup?')){D={msg:MSG,...d};ok=true;save();home()}}catch(e){alert('Arquivo de backup inválido.')}}
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+home();
+</script></body></html>
